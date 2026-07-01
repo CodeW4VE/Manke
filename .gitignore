@@ -1,0 +1,31 @@
+# Secrets & runtime config (never commit)
+ChatBridge_discord.json
+ChatBridge_*.json
+online_servers.json
+.env
+
+# Runtime data
+*.db
+*.db-shm
+*.db-wal
+*.json.bak*
+logs/
+exit_codes/
+*_history.json
+playtime_board.json
+emote_map.json
+
+# Build / packaging
+*.pyz
+ChatBridgeCustom*.pyz
+
+# Python
+__pycache__/
+*.py[cod]
+.python_libs/
+.venv/
+venv/
+
+# OS
+.DS_Store
+temp.png
