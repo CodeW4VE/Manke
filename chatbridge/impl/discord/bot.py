@@ -1077,12 +1077,22 @@ class DiscordBot(commands.Bot):
 			except Exception:
 				ri = None
 			prefix = medals.get(ri, '`#{}`'.format(parts[0].lstrip('#')))
-			entries.append('{} **{}**  `{}`'.format(prefix, self.format_message_text(parts[1]), fmt_value(parts[2])))
-		# Chunk into embeds under Discord's description limit (~4096)
+			entry = '{} **{}**  `{}`'.format(prefix, self.format_message_text(parts[1]), fmt_value(parts[2]))
+			if not is_playtime:
+				# Abbreviated value (k/M): tack the exact count behind a spoiler
+				try:
+					iv = int(parts[2])
+					if abs(iv) >= 1000:
+						entry += ' ||`{:,}`||'.format(iv)
+				except Exception:
+					pass
+			entries.append(entry)
+		# Chunk into embeds. Discord accepts 4096 chars of description but the
+		# client only RENDERS ~2048, so page well below that.
 		chunk, length = [], 0
 		for idx, ln in enumerate(entries):
 			last = idx == len(entries) - 1
-			if chunk and length + len(ln) + 1 > 3500:
+			if chunk and length + len(ln) + 1 > 1900:
 				self._send_stats_embed(title, chunk, None, channel_id)
 				chunk, length = [], 0
 			chunk.append(ln)
@@ -1288,18 +1298,28 @@ def create_bot() -> DiscordBot:
 	def self_md(name):
 		return DiscordBot.format_message_text(str(name))
 
-	def _rank_lines(entries, value_fmt):
+	def _rank_lines(entries, value_fmt, exact=False):
 		medals = {1: '🥇', 2: '🥈', 3: '🥉'}
 		out = []
 		for i, (nm, v) in enumerate(entries, 1):
-			out.append('{} **{}**  `{}`'.format(medals.get(i, '`#{}`'.format(i)), self_md(nm), value_fmt(v)))
+			line = '{} **{}**  `{}`'.format(medals.get(i, '`#{}`'.format(i)), self_md(nm), value_fmt(v))
+			if exact:
+				# Abbreviated value (k/M): tack the exact count behind a spoiler
+				try:
+					iv = int(v)
+					if abs(iv) >= 1000:
+						line += ' ||`{:,}`||'.format(iv)
+				except Exception:
+					pass
+			out.append(line)
 		return out
 
 	def _paged_embeds(title, lines, footer):
-		# Split a long ranking into multiple embeds under Discord's description cap
+		# Split a long ranking into multiple embeds. Discord accepts 4096 chars of
+		# description but the client only RENDERS ~2048, so page well below that.
 		pages, chunk, length = [], [], 0
 		for ln in lines:
-			if chunk and length + len(ln) + 1 > 3800:
+			if chunk and length + len(ln) + 1 > 1900:
 				pages.append(list(chunk)); chunk, length = [], 0
 			chunk.append(ln); length += len(ln) + 1
 		if chunk:
@@ -1317,7 +1337,7 @@ def create_bot() -> DiscordBot:
 		return embeds
 
 	async def _send_pages(interaction, embeds):
-		for i, e in enumerate(embeds[:8]):  # cap to keep it sane
+		for i, e in enumerate(embeds[:16]):  # cap to keep it sane
 			if i == 0:
 				await interaction.followup.send(embed=e)
 			else:
@@ -1346,7 +1366,7 @@ def create_bot() -> DiscordBot:
 				if not diggers:
 					await interaction.followup.send('No digger data yet.')
 					return
-				lines = _rank_lines(diggers, dg_num)
+				lines = _rank_lines(diggers, dg_num, exact=True)
 				await _send_pages(interaction, _paged_embeds('⛏️ All diggers ({})'.format(len(diggers)), lines, None))
 				return
 			try:
